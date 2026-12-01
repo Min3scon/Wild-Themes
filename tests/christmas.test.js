@@ -45,15 +45,36 @@ test("carols: every bar adds up, the bass and bells keep time, notes in a singab
   }
 });
 
-test("Canva's editor is in the content-script matches and host permissions, and nothing broader", () => {
+test("Canva is in the content-script matches and host permissions (all of www.canva.com: it moves into a design without a page load)", () => {
   const m = JSON.parse(fs.readFileSync(path.join(EXT, "manifest.json"), "utf8"));
-  assert.ok(m.content_scripts[0].matches.includes("https://www.canva.com/design/*") && m.host_permissions.includes("https://www.canva.com/design/*"));
-  assert.ok(!m.content_scripts[0].matches.some((x) => x == "https://www.canva.com/*"), "only the editor, not the whole site");
+  assert.ok(m.content_scripts[0].matches.includes("https://www.canva.com/*") && m.host_permissions.includes("https://www.canva.com/*"));
+  assert.ok(!m.content_scripts[0].matches.some((x) => /canva\.com\/\*\.|\*\.canva/.test(x)), "only www.canva.com");
   assert.ok(m.content_scripts[0].js.indexOf("lib/music.js") < m.content_scripts[0].js.indexOf("content.js"));
 });
 
 const WORD = "https://word-edit.officeapps.live.com/we/wordeditorframe.aspx?WOPISrc=https%3A%2F%2Fexample%2Fwopi%2Ffiles%2F2";
 const CANVA = "https://www.canva.com/design/DAGxmas123/edit";
+// Canva's home page: clicking a design swaps the page for the editor without a page load (as Canva does)
+const CANVA_HOME = (editor) => `<!doctype html><html><body style="margin:0;background:#fff"><div id="home" style="position:fixed;inset:0;background:#f6f7f8">
+<a id="open" href="/design/DAGhome42/edit" style="display:block;margin:200px auto;width:200px;height:120px;background:#ccc">A design</a></div>
+<script>document.getElementById("open").onclick = (e) => { e.preventDefault(); history.pushState({}, "", "/design/DAGhome42/edit");
+  const d = new DOMParser().parseFromString(${JSON.stringify(editor)}, "text/html");
+  document.body.style.cssText = d.body.style.cssText; document.body.replaceChildren(...d.body.childNodes); };</script></body></html>`;
+// a stand-in for Canva's editor that doesn't scroll natively: the workspace clips and its content is moved with a transform,
+// a dark workspace, and a page made of pictures and text boxes
+const CANVA_NOSCROLL = `<!doctype html><html><body style="margin:0;background:#18191b">
+<div id="bar" style="position:fixed;inset:0 0 auto;height:56px;background:#252627"></div>
+<div id="side" style="position:fixed;left:0;top:56px;bottom:0;width:72px;background:#252627"></div>
+<div id="panel" style="position:fixed;left:72px;top:56px;bottom:0;width:340px;background:#1e1f21"></div>
+<main id="ws" style="position:fixed;left:412px;right:0;top:56px;bottom:48px;overflow:hidden;background:#0e0e10">
+  <div id="mover" style="transform:translate(0,-30px)"><div style="height:60px"></div>
+    <div id="page" style="position:relative;width:620px;height:440px;margin:0 auto;background:#fdf6e3">
+      <div style="position:absolute;left:20px;top:20px;width:280px;height:200px;background:#c0392b"></div>
+      <div style="position:absolute;left:320px;top:20px;width:280px;height:400px;background:#27ae60"></div>
+      <p contenteditable="true" style="position:absolute;left:20px;top:240px;margin:0">Merry Christmas</p></div>
+    <div id="page2" style="position:relative;width:620px;height:440px;margin:40px auto;background:#fff"></div>
+  </div></main>
+<div id="foot" style="position:fixed;left:412px;right:0;bottom:0;height:48px;background:#252627"></div></body></html>`;
 // a stand-in for Canva's editor: top bar, side panel, a scrolling grey workspace with a white page in it
 const CANVA_PAGE = `<!doctype html><html><body style="margin:0;background:#fff;font:14px sans-serif">
 <div id="bar" style="position:fixed;inset:0 0 auto;height:56px;background:#7d2ae8"></div>
@@ -86,7 +107,8 @@ test("in the real extension: Christmas scenes snow, carols play in one place, th
     await ctx.route("https://word-edit.officeapps.live.com/**", (r) => r.fulfill({ contentType: "text/html",
       body: '<!doctype html><html><body style="margin:0;background:#e6e6e6"><div id="canvas" style="position:absolute;inset:0;background:#e6e6e6"><div id="page" contenteditable="true" style="width:600px;height:800px;margin:40px auto;background:#fff">Hello</div></div></body></html>' }));
     await ctx.route("https://docs.google.com/**", (r) => r.fulfill({ contentType: "text/html", body: GDOCS }));
-    await ctx.route("https://www.canva.com/**", (r) => r.fulfill({ contentType: "text/html", body: CANVA_PAGE }));
+    await ctx.route("https://www.canva.com/**", (r) => r.fulfill({ contentType: "text/html", body: new URL(r.request().url()).pathname == "/" ? CANVA_HOME(CANVA_NOSCROLL)
+      : /noscroll/i.test(r.request().url()) ? CANVA_NOSCROLL : CANVA_PAGE }));
     let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent("serviceworker");
 
     for (const id of XMAS) {
@@ -145,10 +167,38 @@ test("in the real extension: Christmas scenes snow, carols play in one place, th
       return { box: [bg.left, bg.top, bg.width, bg.height], ws: document.getElementById("ws").hasAttribute("data-ww-clear"), wrap: document.getElementById("wrap").hasAttribute("data-ww-clear"),
         shell: document.getElementById("shell").hasAttribute("data-ww-clear"), page: col("#page"), side: col("#side"), bar: col("#bar") };
     });
-    assert.deepEqual(r.box, [300, 56, 980, 744], "scene covers the workspace");
+    assert.deepEqual([r.box[0], r.box[1], r.box[3]], [300, 56, 744], "scene covers the workspace");
+    assert.ok(r.box[2] >= 960 && r.box[2] <= 980, "as wide as the workspace (its scrollbar may stay outside): " + r.box[2]);
     assert.ok(r.ws && r.wrap && r.shell, "workspace and its wrappers see-through");
     assert.equal(r.page, "rgb(255, 255, 255)"); assert.equal(r.side, "rgb(255, 255, 255)"); assert.equal(r.bar, "rgb(125, 42, 232)");
     await c.screenshot({ path: path.join(H.OUT, "christmas-canva.png") });
     await c.close();
+
+    // Canva with no native scrolling, dark, a page made of pictures: the scene goes behind the workspace, the page keeps its colour
+    const checkDark = async (pg, label) => {
+      await pg.waitForSelector('#ww-bg[data-scene="christmas"]', { state: "attached", timeout: 15000 });
+      await pg.waitForSelector("#page[data-ww-page]", { state: "attached", timeout: 10000 });
+      const d = await pg.evaluate(() => {
+        const bg = document.getElementById("ww-bg").getBoundingClientRect(), has = (s) => document.querySelector(s).hasAttribute("data-ww-clear"), col = (s) => getComputedStyle(document.querySelector(s)).backgroundColor;
+        return { box: [bg.left, bg.top, bg.width, bg.height], ws: has("#ws"), page: col("#page"), panel: col("#panel"), bar: col("#bar"), foot: col("#foot"), redBox: has("#page>div") };
+      });
+      assert.deepEqual(d.box, [412, 56, 868, 696], label + ": scene covers the workspace");
+      assert.ok(d.ws && !d.redBox, label + ": workspace see-through, the design's own boxes untouched");
+      assert.equal(d.page, "rgb(253, 246, 227)"); assert.equal(d.panel, "rgb(30, 31, 33)"); assert.equal(d.bar, "rgb(37, 38, 39)"); assert.equal(d.foot, "rgb(37, 38, 39)");
+    };
+    const n = await ctx.newPage(); await n.setViewportSize({ width: 1280, height: 800 });
+    await n.goto("https://www.canva.com/design/DAGnoscroll/edit");
+    await checkDark(n, "no native scroll");
+    await n.screenshot({ path: path.join(H.OUT, "christmas-canva-dark.png") });
+    await n.close();
+
+    // opened from Canva's home page, then into a design without a page load
+    const hm = await ctx.newPage(); await hm.setViewportSize({ width: 1280, height: 800 });
+    await hm.goto("https://www.canva.com/");
+    await hm.waitForTimeout(1500);
+    assert.equal(await hm.$("#ww-bg"), null, "no scene on Canva's home page");
+    await hm.click("#open");
+    await checkDark(hm, "after moving into a design");
+    await hm.close();
   } finally { await ctx.close(); }
 });
