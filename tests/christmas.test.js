@@ -62,9 +62,10 @@ const CANVA_HOME = (editor) => `<!doctype html><html><body style="margin:0;backg
   document.body.style.cssText = d.body.style.cssText; document.body.replaceChildren(...d.body.childNodes); };</script></body></html>`;
 // a stand-in for Canva's editor that doesn't scroll natively: the workspace clips and its content is moved with a transform,
 // a dark workspace, and a page made of pictures and text boxes
-const CANVA_NOSCROLL = `<!doctype html><html><body style="margin:0;background:#18191b">
+// Like real apps, everything sits in one full-window frame with its own colour, and the narrow side bar has none of its own.
+const CANVA_NOSCROLL = `<!doctype html><html><body style="margin:0;background:#fff"><div id="root" style="position:fixed;inset:0;background:#18191b">
 <div id="bar" style="position:fixed;inset:0 0 auto;height:56px;background:#252627"></div>
-<div id="side" style="position:fixed;left:0;top:56px;bottom:0;width:72px;background:#252627"></div>
+<div id="side" style="position:fixed;left:0;top:56px;bottom:0;width:72px"><b style="display:block;margin:20px;height:30px;background:#444"></b></div>
 <div id="panel" style="position:fixed;left:72px;top:56px;bottom:0;width:340px;background:#1e1f21"></div>
 <main id="ws" style="position:fixed;left:412px;right:0;top:56px;bottom:48px;overflow:hidden;background:#0e0e10">
   <div id="mover" style="transform:translate(0,-30px)"><div style="height:60px"></div>
@@ -74,7 +75,7 @@ const CANVA_NOSCROLL = `<!doctype html><html><body style="margin:0;background:#1
       <p contenteditable="true" style="position:absolute;left:20px;top:240px;margin:0">Merry Christmas</p></div>
     <div id="page2" style="position:relative;width:620px;height:440px;margin:40px auto;background:#fff"></div>
   </div></main>
-<div id="foot" style="position:fixed;left:412px;right:0;bottom:0;height:48px;background:#252627"></div></body></html>`;
+<div id="foot" style="position:fixed;left:412px;right:0;bottom:0;height:48px;background:#252627"></div></div></body></html>`;
 // a stand-in for Canva's editor: top bar, side panel, a scrolling grey workspace with a white page in it
 const CANVA_PAGE = `<!doctype html><html><body style="margin:0;background:#fff;font:14px sans-serif">
 <div id="bar" style="position:fixed;inset:0 0 auto;height:56px;background:#7d2ae8"></div>
@@ -180,8 +181,11 @@ test("in the real extension: Christmas scenes snow, carols play in one place, th
       await pg.waitForSelector("#page[data-ww-page]", { state: "attached", timeout: 10000 });
       const d = await pg.evaluate(() => {
         const bg = document.getElementById("ww-bg").getBoundingClientRect(), has = (s) => document.querySelector(s).hasAttribute("data-ww-clear"), col = (s) => getComputedStyle(document.querySelector(s)).backgroundColor;
-        return { box: [bg.left, bg.top, bg.width, bg.height], ws: has("#ws"), page: col("#page"), panel: col("#panel"), bar: col("#bar"), foot: col("#foot"), redBox: has("#page>div") };
+        return { box: [bg.left, bg.top, bg.width, bg.height], ws: has("#ws"), root: has("#root"), page: col("#page"), panel: col("#panel"), bar: col("#bar"), foot: col("#foot"), redBox: has("#page>div"),
+          base: getComputedStyle(document.documentElement).backgroundColor };
       });
+      assert.ok(d.root, label + ": the app's full-window frame is see-through too (it would hide the scene)");
+      assert.equal(d.base, "rgb(24, 25, 27)", label + ": the frame's colour is painted behind the bars and panels");
       assert.deepEqual(d.box, [412, 56, 868, 696], label + ": scene covers the workspace");
       assert.ok(d.ws && !d.redBox, label + ": workspace see-through, the design's own boxes untouched");
       assert.equal(d.page, "rgb(253, 246, 227)"); assert.equal(d.panel, "rgb(30, 31, 33)"); assert.equal(d.bar, "rgb(37, 38, 39)"); assert.equal(d.foot, "rgb(37, 38, 39)");

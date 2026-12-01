@@ -133,11 +133,12 @@ chrome.storage.sync.get(DEF, (v) => {
       chrome.tabs.sendMessage(tab.id, "ww-status", (r) => {
         if (chrome.runtime.lastError || !r || !r.docKey) return;
         status = r; scope = "doc";
-        if (r.google) {   // Google pages: if the scene isn't showing, copy what the extension sees so it can be fixed
+        if (r.google || r.canva) {   // Google and Canva pages: if the scene isn't showing, copy what the extension sees so it can be fixed
           $("#gnote").hidden = false;
+          for (const g of document.querySelectorAll(".gonly")) g.hidden = !r.google;
           $("#gclean").checked = S.docsClean !== false; $("#gclean").onchange = (e) => save({ docsClean: e.target.checked });
           for (const b of document.querySelectorAll("#gdark button")) { b.setAttribute("aria-checked", b.dataset.d === S.docsDark); b.onclick = () => { save({ docsDark: b.dataset.d }); for (const x of document.querySelectorAll("#gdark button")) x.setAttribute("aria-checked", x === b); }; }
-          $("#gstate").textContent = r.shown ? "Scene is on in this Google page." : "Scene isn't showing in this Google page.";
+          $("#gstate").textContent = `Scene ${r.shown ? "is on" : "isn't showing"} in this ${r.canva ? "Canva" : "Google"} page.`;
           $("#gcopy").onclick = () => chrome.tabs.sendMessage(tab.id, "ww-details", (d) => navigator.clipboard.writeText(JSON.stringify(d, null, 1)).then(() => ($("#gstate").textContent = "Copied. Paste it in the chat."), () => ($("#gstate").textContent = "Couldn't copy.")));
         }
         $("#doc").hidden = false;

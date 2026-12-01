@@ -154,7 +154,7 @@
     H_.removeAttribute("data-ww-dark"); H_.removeAttribute("data-ww-clean");
     const vs = D.getElementById("ww-vars"); if (vs) vs.remove();
     for (const v of ["--ww-a", "--ww-edge", "--ww-glow", "--ww-base"]) H_.style.removeProperty(v);
-    D.querySelectorAll("[data-ww-clear],[data-ww-page]").forEach((n) => (ATTR(n, "data-ww-clear"), ATTR(n, "data-ww-page")));
+    D.querySelectorAll("[data-ww-clear],[data-ww-page]").forEach((n) => (ATTR(n, "data-ww-clear"), ATTR(n, "data-ww-page"), ATTR(n, "data-ww-shell")));
     pages = [];
   }
 
@@ -292,6 +292,7 @@
     return { left: l, top: tp, width: Math.max(0, rt - l), height: Math.max(0, b - tp) };
   };
   const solidish = (n) => n.hasAttribute("data-ww-clear") || solid(n);
+  let cws = null;                                                   // the workspace found last (for "Copy page details")
   function scanCanva() {
     const W = innerWidth, H = innerHeight, hits = [], count = new Map();
     for (let i = 0; i < 48; i++) {                                  // an 8 x 6 grid over the middle 90% of the window
@@ -310,12 +311,17 @@
       if (c + holds > best) { best = c + holds; ws = n; }
     }
     if (!ws) return;
-    // the workspace and its wrappers, up to the first box that is clearly bigger (that one holds the bars and panels)
+    // the workspace and every solid box around it turn see-through, the app's full-window frame included (it would hide the
+    // scene). The scene is only as big as the workspace, and html is painted in the colour of the first box that is clearly
+    // bigger (the app's own), so the bars and panels around the workspace look as before.
     const sr = vis(ws);
     let shell = "";
+    cws = ws;
     for (let a = ws; a && a != D.body && a != H_; a = a.parentElement) {
       const r = a.getBoundingClientRect();
-      if (a != ws && (Math.min(r.right, W) - Math.max(r.left, 0) > sr.width + 24 || Math.min(r.bottom, H) - Math.max(r.top, 0) > sr.height + 24)) { if (solid(a)) shell = getComputedStyle(a).backgroundColor; break; }
+      if (!shell && a != ws && solidish(a) && (Math.min(r.right, W) - Math.max(r.left, 0) > sr.width + 24 || Math.min(r.bottom, H) - Math.max(r.top, 0) > sr.height + 24))
+        shell = a.hasAttribute("data-ww-clear") ? a.dataset.wwShell || "" : getComputedStyle(a).backgroundColor;
+      if (!a.hasAttribute("data-ww-clear") && solid(a)) a.dataset.wwShell = getComputedStyle(a).backgroundColor;   // its colour, kept for the next look
       if (solidish(a)) ATTR(a, "data-ww-clear", "");
     }
     const base = shell || shellColour();
@@ -514,7 +520,8 @@
     return `${n.tagName.toLowerCase()}${n.id ? "#" + n.id : ""}${c ? "." + c : ""} ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)} bg=${getComputedStyle(n).backgroundColor}${n.hasAttribute("data-ww-clear") ? " CLEARED" : ""}${n.hasAttribute("data-ww-page") ? " PAGE" : ""}`;
   };
   const details = () => ({
-    version: chrome.runtime.getManifest().version, page: HN + P.replace(/\/d\/[\w-]+/, "/d/ID"), app, theme: id, level, motion: S.motion, still: still(),
+    version: chrome.runtime.getManifest().version, page: HN + L.pathname.replace(/\/d\/[\w-]+/, "/d/ID").replace(/^\/design\/[\w-]+(\/[\w-]+)?/, "/design/ID"), app,
+    workspace: CV ? (cws && cws.isConnected ? sig(cws) : "not found") : undefined, theme: id, level, motion: S.motion, still: still(),
     scene: !!(bg && bg.isConnected), sceneBox: bg ? bg.style.cssText.slice(0, 200) : "", viewport: [innerWidth, innerHeight],
     editor: !!D.querySelector(".kix-appview-editor"), pages: D.querySelectorAll(".kix-page-paginated").length,
     rulers: [...D.querySelectorAll("#kix-horizontal-ruler-container,#kix-vertical-ruler,.docs-horizontal-ruler,.docs-vertical-ruler")].map(sig), dark: H_.hasAttribute("data-ww-dark"), clean: H_.hasAttribute("data-ww-clean"),
@@ -523,7 +530,7 @@
     at: [[.5, .5], [.08, .5], [.92, .5], [.5, .2], [.5, .85]].map(([x, y]) => ({ x, y, stack: D.elementsFromPoint(innerWidth * x, innerHeight * y).slice(0, 12).map(sig) })),
   });
   chrome.runtime.onMessage.addListener((m, _, reply) => {
-    if (m == "ww-status") reply({ docKey: key, active: id, file, google: GH, shown: !!(bg && bg.isConnected) });
+    if (m == "ww-status") reply({ docKey: key, active: id, file, google: GH, canva: CV, shown: !!(bg && bg.isConnected) });
     if (m == "ww-details") reply(details());
     if (m && m.music == "yield") { mine = false; if (M.playing) M.stop(); }   // music moved to another frame or tab
     if (m && m.music == "start") { S.music = true; music(true); }            // turned on in the popup, for this tab
