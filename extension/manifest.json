@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Wild Themes for Microsoft 365",
   "short_name": "Wild Themes",
-  "version": "2.5.0",
+  "version": "2.5.1",
   "description": "Animated themes for Word, PowerPoint, Excel, Teams Google Docs and Canva on the web, and a tool that saves a theme into any Word, PowerPoint or Excel file so everyone who opens it sees it.",
   "icons": {
     "16": "icons/icon16.png",
@@ -48,7 +48,7 @@
         "https://docs.google.com/document/*",
         "https://docs.google.com/spreadsheets/*",
         "https://docs.google.com/presentation/*",
-        "https://www.canva.com/design/*"
+        "https://www.canva.com/*"
       ],
       "js": [
         "lib/themes.js",
@@ -86,7 +86,7 @@
     "https://docs.google.com/document/*",
     "https://docs.google.com/spreadsheets/*",
     "https://docs.google.com/presentation/*",
-    "https://www.canva.com/design/*",
+    "https://www.canva.com/*",
     "https://min3scon.github.io/*",
     "http://127.0.0.1:47615/*"
   ]

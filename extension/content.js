@@ -6,9 +6,11 @@
   const D = document, H_ = D.documentElement, L = location, P = L.pathname, HN = L.hostname;
   // Which app? Word and PowerPoint have a page/slide on a canvas; Excel and Teams have panes.
   // Google Docs and Slides: a page/slide on a grey surround, like Word. Sheets: a grid pane, like Excel.
-  // Canva: the design's pages sit in a scrolling grey workspace (scanCanva).
+  // Canva: the design's pages sit in a grey workspace between the bars and panels (scanCanva).
   const GH = HN == "docs.google.com", GK = GH ? (/^\/(document|spreadsheets|presentation)\//.exec(P) || [])[1] : "";
-  const CV = HN == "www.canva.com" && /^\/design\//.test(P);
+  // Canva is one page app: you can open the home page and click into a design without a page load, so the script runs on
+  // every Canva page and shows the scene only while the address is a design (onDesign, checked again when the page changes).
+  const CV = HN == "www.canva.com", onDesign = () => !CV || /^\/design\//.test(L.pathname);
   const app = CV ? "canva" : GK ? (GK == "spreadsheets" ? "pane" : "doc")
     : /\/we\//i.test(P) || HN == "word.cloud.microsoft" ? "doc"
     : /\/p\//i.test(P) || HN == "powerpoint.cloud.microsoft" ? "doc"
@@ -21,9 +23,13 @@
 
   // Which file is this? A short hash of the WOPISrc file address, or of Google's document id
   // (the address / id itself is never stored).
-  let key = GH ? (/\/d\/([\w-]+)/.exec(P) || [])[1] || "" : CV ? (/^\/design\/([\w-]+)/.exec(P) || [])[1] || "" : (new URLSearchParams(L.search.toLowerCase()).get("wopisrc") || "").split("?")[0], h = 2166136261;
-  for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
-  key = key && (h >>> 0).toString(36);
+  const keyOf = () => {
+    const k = GH ? (/\/d\/([\w-]+)/.exec(P) || [])[1] || "" : CV ? (/^\/design\/([\w-]+)/.exec(L.pathname) || [])[1] || "" : (new URLSearchParams(L.search.toLowerCase()).get("wopisrc") || "").split("?")[0];
+    let h = 2166136261;
+    for (let i = 0; i < k.length; i++) h = Math.imul(h ^ k.charCodeAt(i), 16777619);
+    return k && (h >>> 0).toString(36);
+  };
+  let key = keyOf(), path = L.pathname;
 
   // A theme saved inside the file shows up as picture alt text in Word's page.
   const readFile = () => {
@@ -105,7 +111,7 @@
   }
 
   function apply() {
-    const [nid, nt] = S.on && (ready || (key && S.docs[key])) ? pick() : [];
+    const [nid, nt] = S.on && onDesign() && (ready || (key && S.docs[key])) ? pick() : [];
     if (nid != id) {
       flush();                                                      // words so far belong to the theme they were typed in
       clear();
@@ -271,38 +277,60 @@
     if (H_.hasAttribute("data-ww-clean") != clean) { ATTR(H_, "data-ww-clean", clean ? "" : null); setTimeout(() => dispatchEvent(new Event("resize")), 50); }   // Docs centres the page again without the scrollbar
   }
 
-  // Canva: the design's pages sit in a scrolling grey workspace between the toolbars and side panels. The scene goes behind
-  // that workspace only: the workspace and its full-size wrappers turn see-through, the pages keep their own colours and get
-  // the glow, and everything outside keeps its look (the app's own colour is painted behind it by html).
-  function scanCanva() {
-    const W = innerWidth, H = innerHeight;
-    let sc = null;
-    for (let i = 0; i < 9 && !sc; i++) for (const n of D.elementsFromPoint(W * (.35 + .15 * (i % 3)), H * (.3 + .2 * (i / 3 | 0)))) {
-      if (!ok(n) || n.closest("[role=dialog],[role=menu],[role=listbox]")) continue;
-      const s = getComputedStyle(n);
-      if (/auto|scroll/.test(s.overflowX + s.overflowY) && n.clientWidth > W * .35 && n.clientHeight > H * .4) { sc = n; break; }
+  // Canva: the design's pages sit in a grey workspace between the toolbars and side panels. The scene goes behind that
+  // workspace only: it and its wrappers turn see-through, the pages keep their own colours and get the glow, and everything
+  // outside keeps its look (the app's own colour is painted behind it by html). Nothing here depends on Canva's class names
+  // or on how the workspace scrolls: the workspace is the big solid box that the middle of the screen keeps landing on and
+  // that holds the other boxes found there (the pages).
+  const vis = (n) => {                                              // the part of n that can be seen: clipped by its ancestors
+    const r = n.getBoundingClientRect();
+    let l = Math.max(0, r.left), tp = Math.max(0, r.top), rt = Math.min(innerWidth, r.right), b = Math.min(innerHeight, r.bottom);
+    for (let a = n.parentElement; a && a != D.body && a != H_; a = a.parentElement) {
+      if (getComputedStyle(a).overflow == "visible") continue;
+      const q = a.getBoundingClientRect(); l = Math.max(l, q.left); tp = Math.max(tp, q.top); rt = Math.min(rt, q.right); b = Math.min(b, q.bottom);
     }
-    if (!sc) return;
-    const sr = sc.getBoundingClientRect();
+    return { left: l, top: tp, width: Math.max(0, rt - l), height: Math.max(0, b - tp) };
+  };
+  const solidish = (n) => n.hasAttribute("data-ww-clear") || solid(n);
+  function scanCanva() {
+    const W = innerWidth, H = innerHeight, hits = [], count = new Map();
+    for (let i = 0; i < 48; i++) {                                  // an 8 x 6 grid over the middle 90% of the window
+      const x = W * (.05 + .9 * ((i % 8) + .5) / 8), y = H * (.05 + .9 * ((i >> 3) + .5) / 6);
+      const st = D.elementsFromPoint(x, y).filter(ok);
+      if (st[0] && st[0].closest("[role=dialog],[role=menu],[role=listbox],[role=tooltip]")) continue;
+      const n = st.find(solidish);
+      if (n) { hits.push(n); count.set(n, (count.get(n) || 0) + 1); }
+    }
+    let ws = null, best = 0;
+    for (const [n, c] of count) {
+      const r = vis(n);
+      if (r.width * r.height < W * H * .15 || r.width * r.height > W * H * .98) continue;           // not the whole app
+      const holds = hits.filter((x) => x != n && n.contains(x)).length;
+      if (!holds && !n.hasAttribute("data-ww-clear")) continue;                                       // it must hold a page
+      if (c + holds > best) { best = c + holds; ws = n; }
+    }
+    if (!ws) return;
+    // the workspace and its wrappers, up to the first box that is clearly bigger (that one holds the bars and panels)
+    const sr = vis(ws);
     let shell = "";
-    for (let a = sc; a && a != D.body && a != H_; a = a.parentElement) {
+    for (let a = ws; a && a != D.body && a != H_; a = a.parentElement) {
       const r = a.getBoundingClientRect();
-      if (a != sc && (r.width > sr.width + 8 || r.height > sr.height + 8)) { if (!shell && solid(a) && !a.hasAttribute("data-ww-clear")) shell = getComputedStyle(a).backgroundColor; break; }
-      if (a.hasAttribute("data-ww-clear") || solid(a)) ATTR(a, "data-ww-clear", "");
+      if (a != ws && (Math.min(r.right, W) - Math.max(r.left, 0) > sr.width + 24 || Math.min(r.bottom, H) - Math.max(r.top, 0) > sr.height + 24)) { if (solid(a)) shell = getComputedStyle(a).backgroundColor; break; }
+      if (solidish(a)) ATTR(a, "data-ww-clear", "");
     }
     const base = shell || shellColour();
     if (base) H_.style.setProperty("--ww-base", base, "important");
-    // inside: wrappers as big as the workspace are workspace too; the first smaller solid box under them is a page
+    // inside: wrappers as big as the workspace are workspace too; the outermost smaller solid box over a hit is a page
     const pg = [];
-    for (let i = 0; i < 12; i++) {
-      const x = sr.left + sr.width * ((i % 4) + .5) / 4, y = sr.top + sr.height * ((i >> 2) + .5) / 3;
-      const st = D.elementsFromPoint(x, y).filter((n) => ok(n) && n != sc && sc.contains(n)).reverse();     // outermost first
-      for (const n of st) {
-        const r = n.getBoundingClientRect();
-        if (r.width >= sr.width * .97 && r.height >= sr.height * .9) { if (n.hasAttribute("data-ww-clear") || solid(n)) ATTR(n, "data-ww-clear", ""); continue; }
-        if (solid(n) && r.width >= 120 && r.height >= 80 && !pg.includes(n)) pg.push(n);
-        break;
+    for (const x of hits) {
+      if (x == ws || !ws.contains(x)) continue;
+      let p = null;
+      for (let a = x; a && a != ws; a = a.parentElement) {
+        const r = a.getBoundingClientRect();
+        if (r.width >= sr.width * .97 && r.height >= sr.height * .9) { if (solidish(a)) ATTR(a, "data-ww-clear", ""); break; }
+        if (solid(a) && r.width >= 120 && r.height >= 80) p = a;
       }
+      if (p && !pg.includes(p)) pg.push(p);
     }
     pages.forEach((p) => pg.includes(p) || ATTR(p, "data-ww-page"));
     pg.forEach((p) => ATTR(p, "data-ww-page", ""));
@@ -471,7 +499,9 @@
   // A page that never stops changing (Docs, Teams) would otherwise be looked at every frame: first change at once,
   // then at most about six looks a second.
   let pend = 0, lastScan = 0;
-  const look = () => { pend = 0; lastScan = performance.now(); scan(); };
+  const moved = () => { if (L.pathname == path) return false; path = L.pathname; key = keyOf(); apply(); return true; };   // Canva: a new page without a load
+  const look = () => { pend = 0; lastScan = performance.now(); if (!(CV && moved())) scan(); };
+  if (CV) addEventListener("popstate", () => setTimeout(moved, 50));
   new MutationObserver(() => {
     if (pend) return;
     pend = 1;
