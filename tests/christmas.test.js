@@ -76,6 +76,29 @@ const CANVA_NOSCROLL = `<!doctype html><html><body style="margin:0;background:#f
     <div id="page2" style="position:relative;width:620px;height:440px;margin:40px auto;background:#fff"></div>
   </div></main>
 <div id="foot" style="position:fixed;left:412px;right:0;bottom:0;height:48px;background:#252627"></div></div></body></html>`;
+// the grey drawn as its own layer behind the pages (not around them), in a frame; a side panel of page-sized thumbnails
+const CANVA_LAYER = `<!doctype html><html><body style="margin:0"><div id="root" style="position:fixed;inset:0;background:#f0f1f5">
+<div id="bar" style="position:fixed;inset:0 0 auto;height:56px;background:#ffffff"></div>
+<div id="panel" style="position:fixed;left:0;top:56px;bottom:0;width:360px;background:#fff;overflow:hidden">
+  ${Array.from({ length: 8 }, (_, i) => `<div class="thumb" style="display:inline-block;width:150px;height:100px;margin:12px;background:hsl(${i * 40},60%,60%)"></div>`).join("")}</div>
+<div id="ws" style="position:fixed;left:360px;right:0;top:56px;bottom:0">
+  <div id="greyl" style="position:absolute;inset:0;background:#ebecf0"></div>
+  <div id="pages" style="position:absolute;inset:0;overflow:hidden"><div id="page" style="position:relative;width:640px;height:420px;margin:60px auto;background:#fdf6e3">
+    <p contenteditable="true" style="margin:30px">Happy holidays</p></div></div>
+</div></div></body></html>`;
+// modelled on the real editor (a screenshot of it): a gradient top bar; below it one panel, light or dark, runs behind the icon
+// rail (no colour of its own), the area holding the slide (a floating toolbar over it) and the page strip at the bottom
+const CANVA_REAL = (panel) => `<!doctype html><html><body style="margin:0;font:13px sans-serif">
+<header id="top" style="position:fixed;inset:0 0 auto;height:58px;background:linear-gradient(90deg,#00c4cc,#7d2ae8)"></header>
+<div id="app" style="position:fixed;left:0;right:0;top:58px;bottom:0;background:${panel}">
+  <nav id="rail" style="position:absolute;left:0;top:0;bottom:0;width:72px">${["Templates", "Elements", "Text", "Uploads"].map((x) => `<div style="height:72px;text-align:center">${x}</div>`).join("")}</nav>
+  <section id="area" style="position:absolute;left:72px;right:0;top:0;bottom:130px;overflow:auto">
+    <div id="tools" style="position:absolute;left:50%;top:8px;transform:translateX(-50%);width:410px;height:40px;border-radius:10px;background:#fff;box-shadow:0 1px 4px #0003"></div>
+    <div id="page" style="width:1223px;height:600px;margin:56px auto 0;background:#0b0f4a"><h1 contenteditable="true" style="margin:0;padding:10px;color:#fff">Refrences</h1></div>
+  </section>
+  <div id="strip" style="position:absolute;left:72px;right:0;bottom:40px;height:90px;text-align:center">${Array.from({ length: 8 }, () => '<i class="thumb" style="display:inline-block;width:112px;height:62px;margin:14px 9px;background:#0b0f4a"></i>').join("")}</div>
+  <footer id="foot" style="position:absolute;left:0;right:0;bottom:0;height:40px">Notes Timer 64%</footer>
+</div></body></html>`;
 // a stand-in for Canva's editor: top bar, side panel, a scrolling grey workspace with a white page in it
 const CANVA_PAGE = `<!doctype html><html><body style="margin:0;background:#fff;font:14px sans-serif">
 <div id="bar" style="position:fixed;inset:0 0 auto;height:56px;background:#7d2ae8"></div>
@@ -109,7 +132,8 @@ test("in the real extension: Christmas scenes snow, carols play in one place, th
       body: '<!doctype html><html><body style="margin:0;background:#e6e6e6"><div id="canvas" style="position:absolute;inset:0;background:#e6e6e6"><div id="page" contenteditable="true" style="width:600px;height:800px;margin:40px auto;background:#fff">Hello</div></div></body></html>' }));
     await ctx.route("https://docs.google.com/**", (r) => r.fulfill({ contentType: "text/html", body: GDOCS }));
     await ctx.route("https://www.canva.com/**", (r) => r.fulfill({ contentType: "text/html", body: new URL(r.request().url()).pathname == "/" ? CANVA_HOME(CANVA_NOSCROLL)
-      : /noscroll/i.test(r.request().url()) ? CANVA_NOSCROLL : CANVA_PAGE }));
+      : /reallight/i.test(r.request().url()) ? CANVA_REAL("#f8f8fa") : /realdark/i.test(r.request().url()) ? CANVA_REAL("#18191b")
+      : /noscroll/i.test(r.request().url()) ? CANVA_NOSCROLL : /layer/i.test(r.request().url()) ? CANVA_LAYER : CANVA_PAGE }));
     let [sw] = ctx.serviceWorkers(); if (!sw) sw = await ctx.waitForEvent("serviceworker");
 
     for (const id of XMAS) {
@@ -195,6 +219,43 @@ test("in the real extension: Christmas scenes snow, carols play in one place, th
     await checkDark(n, "no native scroll");
     await n.screenshot({ path: path.join(H.OUT, "christmas-canva-dark.png") });
     await n.close();
+
+    // the grey as a layer behind the pages, and a panel of thumbnails that must not be taken for the workspace
+    const ly = await ctx.newPage(); await ly.setViewportSize({ width: 1280, height: 800 });
+    await ly.goto("https://www.canva.com/design/DAGlayer/edit");
+    await ly.waitForSelector("#page[data-ww-page]", { state: "attached", timeout: 15000 });
+    const L = await ly.evaluate(() => {
+      const bg = document.getElementById("ww-bg").getBoundingClientRect(), has = (s) => document.querySelector(s).hasAttribute("data-ww-clear");
+      return { box: [bg.left, bg.top, bg.width, bg.height], grey: has("#greyl"), root: has("#root"), panel: has("#panel"), thumbs: [...document.querySelectorAll(".thumb")].some((t) => t.hasAttribute("data-ww-clear") || t.hasAttribute("data-ww-page")),
+        page: getComputedStyle(document.getElementById("page")).backgroundColor, base: getComputedStyle(document.documentElement).backgroundColor };
+    });
+    assert.deepEqual(L.box, [360, 56, 920, 744], "grey layer: scene covers the workspace");
+    assert.ok(L.grey && L.root, "the grey layer and the frame are see-through");
+    assert.ok(!L.panel && !L.thumbs, "the side panel and its thumbnails are left alone");
+    assert.equal(L.page, "rgb(253, 246, 227)"); assert.equal(L.base, "rgb(240, 241, 245)");
+    await ly.screenshot({ path: path.join(H.OUT, "christmas-canva-layer.png") });
+    await ly.close();
+
+    // as in the real editor, light and dark: the scene fills the area around the slide (not the rail or the page strip)
+    for (const [mode, panel] of [["reallight", "rgb(248, 248, 250)"], ["realdark", "rgb(24, 25, 27)"]]) {
+      const rp = await ctx.newPage(); await rp.setViewportSize({ width: 1919, height: 946 });
+      await rp.goto(`https://www.canva.com/design/DAG${mode}/edit`);
+      await rp.waitForSelector("#page[data-ww-page]", { state: "attached", timeout: 15000 });
+      const R = await rp.evaluate(() => {
+        const bg = document.getElementById("ww-bg").getBoundingClientRect(), has = (s) => document.querySelector(s).hasAttribute("data-ww-clear");
+        return { box: [bg.left, bg.top, bg.width, bg.height], app: has("#app"), thumbs: [...document.querySelectorAll(".thumb")].some((t) => t.hasAttribute("data-ww-clear")),
+          page: getComputedStyle(document.getElementById("page")).backgroundColor, tools: getComputedStyle(document.getElementById("tools")).backgroundColor,
+          top: getComputedStyle(document.getElementById("top")).backgroundImage != "none", base: getComputedStyle(document.documentElement).backgroundColor };
+      });
+      const sw2 = await rp.evaluate(() => { const a = document.getElementById("area"); return a.offsetWidth - a.clientWidth; });
+      assert.deepEqual([R.box[0], R.box[1], R.box[3]], [72, 58, 758], mode + ": scene fills the area around the slide");
+      assert.ok(Math.abs(R.box[2] - 1847) <= sw2 + 1, mode + ": full width of that area " + R.box[2]);
+      assert.ok(R.app && !R.thumbs, mode + ": the panel is see-through, the page strip's thumbnails aren't");
+      assert.equal(R.page, "rgb(11, 15, 74)"); assert.equal(R.tools, "rgb(255, 255, 255)"); assert.ok(R.top);
+      assert.equal(R.base, panel, mode + ": the rail and the strip keep the panel's colour");
+      await rp.screenshot({ path: path.join(H.OUT, `christmas-canva-${mode}.png`) });
+      await rp.close();
+    }
 
     // opened from Canva's home page, then into a design without a page load
     const hm = await ctx.newPage(); await hm.setViewportSize({ width: 1280, height: 800 });

@@ -254,6 +254,14 @@ function openTheme(t) {
   if (office) docDrop($(".drop", body), () => themeDoc(t, say));
   else wireDrop($(".drop", body), (f) => themeFile(t, f, say));
   const st = $("[data-studio]", body); if (st && t.kind !== "local") st.href = "studio.html?theme=" + encodeURIComponent(t.id);
+  // themes that repeat your own text: try it in the preview (the extension's popup has the same box)
+  if (t.text && self.WWText) {
+    const stage = $(".stage", body), box = Object.assign(el("input", "input"), { type: "text", maxLength: WWText.MAX, placeholder: t.text, spellcheck: false });
+    box.setAttribute("aria-label", "Your text"); box.style.cssText = "width:100%;margin:8px 0 0";
+    const show = () => { const b = stage.contentDocument && stage.contentDocument.getElementById("ww-bg"); if (b) for (const [k, v] of Object.entries(WWText.vars(WWText.clean(box.value, t.text)))) b.style.setProperty(k, v); };
+    box.oninput = show; stage.addEventListener("load", show);
+    stage.after(box);
+  }
   // themes with music: play it here, made in the browser (lib/music.js, loaded on the first click; nothing to download)
   if (t.music) {
     const b = el("button", "btn btn-outline btn-sm", "▶ Play the carols");

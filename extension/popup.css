@@ -50,3 +50,4 @@ body.off main,body.off .opts,body.off .filter{opacity:.45}
 .wnote{margin:0 0 8px;color:var(--muted);font-size:11.5px}
 @media (prefers-reduced-motion:reduce){.card.reveal{animation:none;box-shadow:0 0 0 2px #ffd23f}}
 [hidden]{display:none!important}
+.mytext{margin:6px 0 0}.mytext input{flex:1;max-width:220px;font:inherit;padding:6px 8px;border-radius:8px;border:1px solid var(--line);background:transparent;color:inherit}

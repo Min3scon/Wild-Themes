@@ -1,8 +1,8 @@
 {
  "format": 1,
  "site": "https://min3scon.github.io/Wild-Themes/",
- "version": "c61708bd43c6",
- "updated": "2026-12-01T13:26:16.624Z",
+ "version": "73cfd3b24024",
+ "updated": "2026-12-01T14:25:51.411Z",
  "themes": [
   {
    "id": "synthwave",
@@ -603,6 +603,37 @@
    "backdrop": "extension/backdrops/mexocoder.gif",
    "backdropWide": "extension/backdrops-wide/mexocoder.gif",
    "teams": "extension/teams-backgrounds/mexocoder.jpg"
+  },
+  {
+   "id": "yourwords",
+   "kind": "builtin",
+   "name": "Your Words",
+   "emoji": "✍️",
+   "mode": "dark",
+   "blurb": "Your own text, repeated and scrolling forever. Type it in the extension",
+   "accent": "#ff5fa2",
+   "accent2": "#62e4ff",
+   "fx": "text",
+   "text": "your words",
+   "doc": {
+    "dk1": "1A0B22",
+    "dk2": "3D1450",
+    "lt2": "FBEFFF",
+    "accent1": "B0186A",
+    "accent2": "0B6E8C",
+    "accent3": "FF5FA2",
+    "accent4": "62E4FF",
+    "accent5": "FFB86B",
+    "accent6": "B98BFF",
+    "major": "Consolas",
+    "minor": "Aptos",
+    "panel": "#fdf8ff"
+   },
+   "preview": "extension/previews/yourwords.webp",
+   "scene": "extension/scenes/yourwords.css",
+   "backdrop": "extension/backdrops/yourwords.gif",
+   "backdropWide": "extension/backdrops-wide/yourwords.gif",
+   "teams": "extension/teams-backgrounds/yourwords.jpg"
   },
   {
    "id": "christmas",
