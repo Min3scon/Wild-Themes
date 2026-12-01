@@ -17,7 +17,7 @@
     : /\/x\//i.test(P) || HN == "excel.cloud.microsoft" || /^teams\./.test(HN) || HN == "assignments.edu.cloud.microsoft" ? "pane" : "";   // Assignments: its own site, in a frame inside Teams
   if (window.__ww || !app || innerWidth < 300) return;
   window.__ww = 1;
-  const T = self.WW_THEMES, RW = self.WWRewards, DEF = { on: true, theme: "synthwave", motion: "auto", sparks: true, docs: {}, docsDark: "auto", docsClean: true, found: {}, music: false };
+  const T = self.WW_THEMES, RW = self.WWRewards, DEF = { on: true, theme: "synthwave", motion: "auto", sparks: true, docs: {}, docsDark: "auto", docsClean: true, found: {}, music: false, myText: "" };
   const ATTR = (n, a, v) => v == null ? n.removeAttribute(a) : n.setAttribute(a, v);
   let S = DEF, custom = {}, R = {}, id, t, bg, fx, file, pages = [], tm, last = 0, ptr, k = 0;
 
@@ -139,6 +139,7 @@
     }
     music();
     if (!bg) return;                                                // nothing shown yet (still waiting)
+    if (t.text) ownText();
     if (lite()) markHeavy();
     bg.classList.toggle("lite", lite());
     bg.classList.toggle("still", still());
@@ -154,7 +155,7 @@
     H_.removeAttribute("data-ww-dark"); H_.removeAttribute("data-ww-clean");
     const vs = D.getElementById("ww-vars"); if (vs) vs.remove();
     for (const v of ["--ww-a", "--ww-edge", "--ww-glow", "--ww-base"]) H_.style.removeProperty(v);
-    D.querySelectorAll("[data-ww-clear],[data-ww-page]").forEach((n) => (ATTR(n, "data-ww-clear"), ATTR(n, "data-ww-page")));
+    D.querySelectorAll("[data-ww-clear],[data-ww-page]").forEach((n) => (ATTR(n, "data-ww-clear"), ATTR(n, "data-ww-page"), ATTR(n, "data-ww-shell")));
     pages = [];
   }
 
@@ -280,8 +281,8 @@
   // Canva: the design's pages sit in a grey workspace between the toolbars and side panels. The scene goes behind that
   // workspace only: it and its wrappers turn see-through, the pages keep their own colours and get the glow, and everything
   // outside keeps its look (the app's own colour is painted behind it by html). Nothing here depends on Canva's class names
-  // or on how the workspace scrolls: the workspace is the big solid box that the middle of the screen keeps landing on and
-  // that holds the other boxes found there (the pages).
+  // or on how the workspace scrolls: the grey is the big solid box that the middle of the screen keeps landing on, whether it
+  // holds the pages or is a layer drawn behind them.
   const vis = (n) => {                                              // the part of n that can be seen: clipped by its ancestors
     const r = n.getBoundingClientRect();
     let l = Math.max(0, r.left), tp = Math.max(0, r.top), rt = Math.min(innerWidth, r.right), b = Math.min(innerHeight, r.bottom);
@@ -292,6 +293,7 @@
     return { left: l, top: tp, width: Math.max(0, rt - l), height: Math.max(0, b - tp) };
   };
   const solidish = (n) => n.hasAttribute("data-ww-clear") || solid(n);
+  let cws = null;                                                   // the workspace found last (for "Copy page details")
   function scanCanva() {
     const W = innerWidth, H = innerHeight, hits = [], count = new Map();
     for (let i = 0; i < 48; i++) {                                  // an 8 x 6 grid over the middle 90% of the window
@@ -301,43 +303,78 @@
       const n = st.find(solidish);
       if (n) { hits.push(n); count.set(n, (count.get(n) || 0) + 1); }
     }
-    let ws = null, best = 0;
-    for (const [n, c] of count) {
-      const r = vis(n);
-      if (r.width * r.height < W * H * .15 || r.width * r.height > W * H * .98) continue;           // not the whole app
-      const holds = hits.filter((x) => x != n && n.contains(x)).length;
-      if (!holds && !n.hasAttribute("data-ww-clear")) continue;                                       // it must hold a page
-      if (c + holds > best) { best = c + holds; ws = n; }
+    // the grey around the pages: the biggest box (not the whole window) with a page-sized box centred in it. Candidates are the
+    // boxes the points landed on and the solid boxes around them; the grey may hold the pages or be a layer drawn behind them.
+    const cand = new Set();
+    for (const x of hits) for (let a = x; a && a != D.body && a != H_; a = a.parentElement) if (a == x || solidish(a)) cand.add(a);
+    const box = new Map(), area = (n) => { const r = box.get(n) || vis(n); box.set(n, r); return r.width * r.height; };
+    const pageish = [...cand].filter((n) => { const r = vis(n); box.set(n, r); return r.width >= 120 && r.height >= 80; });
+    let grey = null, best = 0;
+    for (const n of cand) {
+      const g = area(n), r = box.get(n), cx = r.left + r.width / 2;
+      if (g < W * H * .15 || g > W * H * .98 || g <= best) continue;                                  // not the whole app
+      const holds = pageish.some((p) => { const q = box.get(p), px = q.left + q.width / 2, py = q.top + q.height / 2;
+        return p != n && area(p) < g * .85 && px > r.left && px < r.left + r.width && py > r.top && py < r.top + r.height && Math.abs(px - cx) < r.width * .2; });
+      if (holds) { best = g; grey = n; }
     }
-    if (!ws) return;
-    // the workspace and its wrappers, up to the first box that is clearly bigger (that one holds the bars and panels)
-    const sr = vis(ws);
+    if (!grey) return;
+    const sr = vis(grey), inner = hits.filter((x) => x != grey && !x.contains(grey) && area(x) < best * .85);
+    // the workspace: the grey box itself if it holds the pages, otherwise the nearest box holding both it and them
+    let ws = grey;
+    while (ws.parentElement && ws.parentElement != D.body && ws.parentElement != H_ && inner.some((x) => !ws.contains(x))) ws = ws.parentElement;
+    cws = ws;
+    // every solid box from the grey up to the window turns see-through, the app's full-window frame included (it would hide the
+    // scene); html is painted in the colour of the first box that is clearly bigger (the app's own), so the bars and panels
+    // around the workspace look as before, and the scene is only as big as the grey area
     let shell = "";
-    for (let a = ws; a && a != D.body && a != H_; a = a.parentElement) {
+    for (let a = grey; a && a != D.body && a != H_; a = a.parentElement) {
       const r = a.getBoundingClientRect();
-      if (a != ws && (Math.min(r.right, W) - Math.max(r.left, 0) > sr.width + 24 || Math.min(r.bottom, H) - Math.max(r.top, 0) > sr.height + 24)) { if (solid(a)) shell = getComputedStyle(a).backgroundColor; break; }
+      if (!shell && a != grey && solidish(a) && (Math.min(r.right, W) - Math.max(r.left, 0) > sr.width + 24 || Math.min(r.bottom, H) - Math.max(r.top, 0) > sr.height + 24))
+        shell = a.hasAttribute("data-ww-clear") ? a.dataset.wwShell || "" : getComputedStyle(a).backgroundColor;
+      if (!a.hasAttribute("data-ww-clear") && solid(a)) a.dataset.wwShell = getComputedStyle(a).backgroundColor;   // its colour, kept for the next look
       if (solidish(a)) ATTR(a, "data-ww-clear", "");
     }
-    const base = shell || shellColour();
-    if (base) H_.style.setProperty("--ww-base", base, "important");
-    // inside: wrappers as big as the workspace are workspace too; the outermost smaller solid box over a hit is a page
+    // pages: for each point that landed on something else in the workspace, the outermost solid box under the workspace that is
+    // clearly smaller than the grey area. Boxes as big as the grey area are workspace too (wrappers, more grey layers).
     const pg = [];
-    for (const x of hits) {
-      if (x == ws || !ws.contains(x)) continue;
+    for (const x of inner) {
+      if (!ws.contains(x)) continue;
       let p = null;
       for (let a = x; a && a != ws; a = a.parentElement) {
         const r = a.getBoundingClientRect();
-        if (r.width >= sr.width * .97 && r.height >= sr.height * .9) { if (solidish(a)) ATTR(a, "data-ww-clear", ""); break; }
-        if (solid(a) && r.width >= 120 && r.height >= 80) p = a;
+        if (r.width >= sr.width * .97 && r.height >= sr.height * .9) { if (solidish(a)) ATTR(a, "data-ww-clear", ""); continue; }
+        if (solid(a) && r.width >= 120 && r.height >= 80 && !a.hasAttribute("data-ww-clear")) p = a;
       }
       if (p && !pg.includes(p)) pg.push(p);
+    }
+    // anything else as big as the grey area, behind the pages and not holding them, is another backdrop layer: see-through too
+    for (let i = 0; i < 12; i++) {
+      const x = sr.left + sr.width * ((i % 4) + .5) / 4, y = sr.top + sr.height * ((i >> 2) + .5) / 3;
+      for (const n of D.elementsFromPoint(x, y)) {
+        if (!ok(n) || n.hasAttribute("data-ww-clear") || !solid(n) || pg.some((p) => n.contains(p) || p.contains(n))) continue;
+        const r = vis(n);
+        if (r.width >= sr.width * .9 && r.height >= sr.height * .9 && r.left >= sr.left - 2 && r.top >= sr.top - 2 && r.left + r.width <= sr.left + sr.width + 2 && r.top + r.height <= sr.top + sr.height + 2) ATTR(n, "data-ww-clear", "");
+      }
     }
     pages.forEach((p) => pg.includes(p) || ATTR(p, "data-ww-page"));
     pg.forEach((p) => ATTR(p, "data-ww-page", ""));
     pages = pg;
+    // where the scene goes: the area that holds the pages, which in Canva is narrower than its grey (the same light or dark
+    // panel also runs behind the icon rail on the left and the page strip below). It's the smallest box around the first page
+    // that is at least a third of the window, see-through or not; without one, the grey itself.
+    let room = sr;
+    if (pg[0]) for (let a = pg[0].parentElement; a && a != D.body && a != H_; a = a.parentElement) {
+      const r = vis(a);
+      if (r.width * r.height >= W * H / 3) { if (r.width * r.height < sr.width * sr.height * .98) room = r; break; }
+      if (a == grey) break;
+    }
+    // html shows wherever the scene doesn't: around a smaller room that's the grey panel itself (behind the rail and the strip)
+    const base = (room != sr && grey.dataset.wwShell) || shell || shellColour();
+    if (base) H_.style.setProperty("--ww-base", base, "important");
     bg.style.setProperty("inset", "auto", "important");
-    for (const [k, v] of [["top", sr.top], ["left", sr.left], ["width", sr.width], ["height", sr.height]]) bg.style.setProperty(k, v + "px", "important");
+    for (const [k, v] of [["top", room.top], ["left", room.left], ["width", room.width], ["height", room.height]]) bg.style.setProperty(k, v + "px", "important");
   }
+
 
   function scan() {
     hookTyping();
@@ -439,6 +476,16 @@
     }
   };
 
+  // "Your Words": your own text in the scene (two CSS variables, set once per change of text), and as the sparks' letters
+  let shownText = null;
+  function ownText() {
+    const s = self.WWText.clean(S.myText, t.text);
+    if (s == shownText && bg.style.getPropertyValue("--yw-len")) return;
+    shownText = s;
+    for (const [k, v] of Object.entries(self.WWText.vars(s))) bg.style.setProperty(k, v);
+    if (fx) fx.remove(), (fx = 0);                                  // the sparks are made again with the new letters
+  }
+
   // Typing sparks: 12 reusable dots, coloured once per theme, moved by the compositor.
   const G = "01<>{}#*+✦✧★";
   // "xmas": a trail of festive words and snowflakes rises from the cursor
@@ -468,6 +515,7 @@
           b.style.setProperty("--c", i % 2 ? t.accent2 : t.accent);
           if (/glyph|star/.test(t.fx)) b.textContent = t.fx == "star" ? G[9 + i % 3] : G[i % 9];
           if (t.fx == "xmas") b.textContent = XW[i];
+          if (t.fx == "text") { const c = [...(shownText || t.text || "").replace(/\s/g, "")]; b.textContent = c.length ? c[i % c.length] : "✦"; }
         });
         H_.append(fx);
       }
@@ -514,7 +562,8 @@
     return `${n.tagName.toLowerCase()}${n.id ? "#" + n.id : ""}${c ? "." + c : ""} ${Math.round(r.left)},${Math.round(r.top)} ${Math.round(r.width)}x${Math.round(r.height)} bg=${getComputedStyle(n).backgroundColor}${n.hasAttribute("data-ww-clear") ? " CLEARED" : ""}${n.hasAttribute("data-ww-page") ? " PAGE" : ""}`;
   };
   const details = () => ({
-    version: chrome.runtime.getManifest().version, page: HN + P.replace(/\/d\/[\w-]+/, "/d/ID"), app, theme: id, level, motion: S.motion, still: still(),
+    version: chrome.runtime.getManifest().version, page: HN + L.pathname.replace(/\/d\/[\w-]+/, "/d/ID").replace(/^\/design\/[\w-]+(\/[\w-]+)?/, "/design/ID"), app,
+    workspace: CV ? (cws && cws.isConnected ? sig(cws) : "not found") : undefined, theme: id, level, motion: S.motion, still: still(),
     scene: !!(bg && bg.isConnected), sceneBox: bg ? bg.style.cssText.slice(0, 200) : "", viewport: [innerWidth, innerHeight],
     editor: !!D.querySelector(".kix-appview-editor"), pages: D.querySelectorAll(".kix-page-paginated").length,
     rulers: [...D.querySelectorAll("#kix-horizontal-ruler-container,#kix-vertical-ruler,.docs-horizontal-ruler,.docs-vertical-ruler")].map(sig), dark: H_.hasAttribute("data-ww-dark"), clean: H_.hasAttribute("data-ww-clean"),
@@ -523,7 +572,7 @@
     at: [[.5, .5], [.08, .5], [.92, .5], [.5, .2], [.5, .85]].map(([x, y]) => ({ x, y, stack: D.elementsFromPoint(innerWidth * x, innerHeight * y).slice(0, 12).map(sig) })),
   });
   chrome.runtime.onMessage.addListener((m, _, reply) => {
-    if (m == "ww-status") reply({ docKey: key, active: id, file, google: GH, shown: !!(bg && bg.isConnected) });
+    if (m == "ww-status") reply({ docKey: key, active: id, file, google: GH, canva: CV, shown: !!(bg && bg.isConnected) });
     if (m == "ww-details") reply(details());
     if (m && m.music == "yield") { mine = false; if (M.playing) M.stop(); }   // music moved to another frame or tab
     if (m && m.music == "start") { S.music = true; music(true); }            // turned on in the popup, for this tab

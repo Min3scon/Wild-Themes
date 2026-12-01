@@ -11,8 +11,8 @@
   </div>
   <p id="filenote" hidden></p>
   <div id="gnote" class="gnote" hidden>
-    <div class="row"><span>Dark page (Docs)</span><div class="seg" id="gdark" role="radiogroup" aria-label="Dark page"><button data-d="auto" role="radio" title="Dark when the theme is dark">Auto</button><button data-d="on" role="radio">On</button><button data-d="off" role="radio">Off</button></div></div>
-    <label class="row"><span>Hide rulers and scrollbar (Docs)</span><input type="checkbox" id="gclean"></label>
+    <div class="row gonly"><span>Dark page (Docs)</span><div class="seg" id="gdark" role="radiogroup" aria-label="Dark page"><button data-d="auto" role="radio" title="Dark when the theme is dark">Auto</button><button data-d="on" role="radio">On</button><button data-d="off" role="radio">Off</button></div></div>
+    <label class="row gonly"><span>Hide rulers and scrollbar (Docs)</span><input type="checkbox" id="gclean"></label>
     <p><span id="gstate"></span> <button id="gcopy" class="linkbtn">Copy page details</button></p>
   </div>
 </div>
@@ -20,6 +20,7 @@
   <button data-f="all" role="radio">All</button><button data-f="dark" role="radio">Dark</button><button data-f="light" role="radio">Light</button><button data-f="community" role="radio">Community</button><button data-f="custom" role="radio">Mine</button>
 </div>
 <main id="grid" role="radiogroup" aria-label="Theme"></main>
+<label class="row mytext" id="textrow" hidden><span>Your text</span><input type="text" id="mytext" maxlength="40" spellcheck="false" autocomplete="off" placeholder="your words"></label>
 <section class="opts">
   <div class="row"><span>Animation</span>
     <div class="seg" id="motion" role="radiogroup" aria-label="Animation">

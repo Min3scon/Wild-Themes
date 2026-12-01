@@ -1,6 +1,7 @@
 // Wild Themes — theme catalogue (shared by the in-Word renderer, popup, options page and file tool).
 // mode: dark|light (backdrop brightness). fx: particles thrown from the cursor while typing ("xmas": a trail of festive words).
 // music: a tune in lib/music.js the theme can play (off unless you turn it on).
+// text: the theme repeats a text you choose (the extension's popup, "myText"); this is the text until you do. fx "text": sparks are its letters.
 // doc: palette and fonts written into Word files; dk1/dk2/accent1/accent2 are dark enough to read on the light panel.
 // secret: hidden (locked, greyed out, no preview) until it is found by typing; "secret" comes first so lists that read only
 // entries starting with "name" (the desktop app's tray menu) skip it too.
@@ -465,6 +466,30 @@ self.WW_THEMES = {
       "panel": "#fffaf2"
     }
   },
+  "yourwords": {
+    "name": "Your Words",
+    "emoji": "✍️",
+    "mode": "dark",
+    "blurb": "Your own text, repeated and scrolling forever. Type it in the extension",
+    "accent": "#ff5fa2",
+    "accent2": "#62e4ff",
+    "fx": "text",
+    "text": "your words",
+    "doc": {
+      "dk1": "1A0B22",
+      "dk2": "3D1450",
+      "lt2": "FBEFFF",
+      "accent1": "B0186A",
+      "accent2": "0B6E8C",
+      "accent3": "FF5FA2",
+      "accent4": "62E4FF",
+      "accent5": "FFB86B",
+      "accent6": "B98BFF",
+      "major": "Consolas",
+      "minor": "Aptos",
+      "panel": "#fdf8ff"
+    }
+  },
   "christmas": {
     "name": "Christmas Eve",
     "emoji": "🎄",
@@ -537,4 +562,20 @@ self.WW_THEMES = {
       "panel": "#fffbf0"
     }
   }
+};
+
+// Themes that repeat your own text ("text" above): the text cleaned up, and the CSS variables their scene reads. Spaces become
+// non-breaking so a phrase never splits across two rows (every row is then the same and the rows loop with no seam), and the
+// length is counted in characters so each layer moves by whole phrases. Shared by the extension, its popup and the website.
+self.WWText = {
+  MAX: 40,
+  clean: (s, fallback) => {
+    const c = [...String(s || "").replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim()].slice(0, 40).join("").trim();
+    return c || fallback || "";
+  },
+  vars: (s) => {
+    const p = [...s.replace(/ /g, " ")], n = p.length + 1, reps = Math.ceil(9000 / n);
+    const one = p.join("").replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    return { "--yw-text": `"${Array(reps).fill(one).join(" ")}"`, "--yw-len": String(n) };
+  },
 };

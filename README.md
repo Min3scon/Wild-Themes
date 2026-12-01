@@ -38,6 +38,10 @@ Office files aren't tamper-proof: the fingerprints detect accidental changes, th
 
 The extension counts the words you type in each theme (shown on each card in the popup, with the total). Only real key presses count, one finished word at a time: pasted, dropped or dictated text doesn't, though paste still works as usual in your documents. Every typed word has a 1 in 37,500 chance (`ODDS` in `extension/lib/rewards.js`) to unlock a secret theme. Until then it's a greyed-out "???" card with no picture or name. Finding it plays a cutscene in the page; passing 1,000, 10,000, 50,000 and 100,000 words plays a shorter one. Counts stay in the browser (they're never sent anywhere); the unlock is saved to your browser sync. The secret theme isn't on the website, in the File studio or in `catalog.json`. That makes it a surprise, not a lock: the extension's code is open.
 
+## Your Words
+
+A LARP Coder-style theme that repeats **your own text** (up to 40 characters): small rows rise, big gradient rows slide, and the typing sparks are its letters. Type it in the extension's popup ("Your text", shown when Your Words is picked); the website's preview has the same box to try it. The scene reads the text from a CSS variable (`WWText` in `extension/lib/themes.js`), with spaces made non-breaking so every row is the same and the loop has no seam. Pictures saved into files (Word, PowerPoint, Teams) show the stand-in text "your words".
+
 ## Christmas themes and carols
 
 **Christmas Eve** (snow past an arched window with a garland, candles and a lit tree in the town square) and **Snowy Pines** (a misty watercolour forest strung with golden lights). Snow is their only motion: three tiles of flakes at different depths, each slid by exactly one tile, so the scene is painted once and loops with no seam. Typing leaves a trail of festive words (merry, jingle, holly, noel…). Both scenes come from `scripts/christmas-scenes.js`.
