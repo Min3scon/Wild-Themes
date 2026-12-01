@@ -1,5 +1,5 @@
 const T = self.WW_THEMES, RW = self.WWRewards, $ = (s) => document.querySelector(s);
-const DEF = { on: true, theme: "synthwave", motion: "auto", sparks: true, docs: {}, docsDark: "auto", docsClean: true, found: {} };
+const DEF = { on: true, theme: "synthwave", motion: "auto", sparks: true, docs: {}, docsDark: "auto", docsClean: true, found: {}, music: false };
 let S = DEF, customs = [], community = [], remote = {}, status = null, scope = "all", filter = "all", words = {}, revealed = true, revealAt = 0, tab = null;
 const found = (id) => !T[id] || !T[id].secret || !!(S.found || {})[id];       // a secret theme is listed once it's been found
 const n = (x) => Number(x || 0).toLocaleString();
@@ -68,6 +68,7 @@ function render() {
   document.documentElement.style.setProperty("--b", t.accent2 || t.accent);
   document.body.classList.toggle("off", !S.on);
   $("#on").checked = S.on; $("#sparks").checked = S.sparks;
+  $("#musicrow").hidden = !t.music; $("#music").checked = !!S.music;
   for (const b of document.querySelectorAll("#motion button")) b.setAttribute("aria-checked", b.dataset.v === S.motion);
   for (const b of document.querySelectorAll(".filter button")) b.setAttribute("aria-checked", b.dataset.f === filter);
   $("#scope-doc").setAttribute("aria-checked", scope === "doc");
@@ -101,6 +102,8 @@ function render() {
 const open = (hash) => chrome.tabs.create({ url: chrome.runtime.getURL("options.html#" + hash) });
 $("#on").onchange = (e) => save({ on: e.target.checked });
 $("#sparks").onchange = (e) => save({ sparks: e.target.checked });
+// turned on here: start it in this tab now (the page has usually been clicked already, which browsers need before sound)
+$("#music").onchange = (e) => { save({ music: e.target.checked }); if (e.target.checked && tab) chrome.tabs.sendMessage(tab.id, { music: "start" }, () => void chrome.runtime.lastError); };
 for (const b of document.querySelectorAll("#motion button")) b.onclick = () => { if (b.dataset.v === "auto") chrome.storage.local.remove("perf"); save({ motion: b.dataset.v }); };   // Auto measures again
 for (const b of document.querySelectorAll(".filter button")) b.onclick = () => { filter = b.dataset.f; render(); };
 $("#scope-doc").onclick = () => { scope = "doc"; render(); };

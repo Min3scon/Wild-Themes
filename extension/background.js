@@ -1,5 +1,5 @@
 // Wild Themes background script (Chrome/Edge/Brave: service worker; Firefox: event page).
-// 1. Loads only the active scene's CSS into the Word frame that asked for it.
+// 1. Loads only the active scene's CSS into the Word frame that asked for it, and keeps theme music to one frame.
 // 2. Keeps the theme list in step with the website (catalog.json): new built-in scenes and
 //    approved community themes arrive by themselves, checked first, every few hours.
 // Chrome runs this as a service worker and loads the helpers here; Firefox loads them from the
@@ -12,6 +12,14 @@ chrome.runtime.onMessage.addListener((m, s, reply) => {
     const target = { tabId: s.tab.id, frameIds: [s.frameId] };
     if (BUNDLED[m.css]) chrome.scripting.insertCSS({ target, files: [`scenes/${m.css}.css`] });
     else chrome.storage.local.get("scene:" + m.css, (v) => { const css = C.safeCss(v["scene:" + m.css]); if (css) chrome.scripting.insertCSS({ target, css }); });
+  }
+  // Theme music plays in one frame at a time: the one you last clicked or typed in. Tell the one that had it to stop.
+  if (m.music == "claim" && s.tab) {
+    const me = { tab: s.tab.id, frame: s.frameId };
+    chrome.storage.session.get("musicAt", ({ musicAt: was }) => {
+      if (was && (was.tab != me.tab || was.frame != me.frame)) chrome.tabs.sendMessage(was.tab, { music: "yield" }, { frameId: was.frame }, () => void chrome.runtime.lastError);
+      chrome.storage.session.set({ musicAt: me });
+    });
   }
   if (m.sync) { sync().then((r) => reply(r), (e) => reply({ error: String(e && e.message || e) })); return true; }
   if (m.picture && /^[a-z0-9-]+$/.test(m.picture)) { cachePicture(m.picture).then((ok) => reply({ ok }), () => reply({ ok: false })); return true; }

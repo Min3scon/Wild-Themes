@@ -1,8 +1,8 @@
 {
  "format": 1,
  "site": "https://min3scon.github.io/Wild-Themes/",
- "version": "3202b987c6e1",
- "updated": "2026-11-20T11:55:01.958Z",
+ "version": "c61708bd43c6",
+ "updated": "2026-12-01T13:26:16.624Z",
  "themes": [
   {
    "id": "synthwave",
@@ -603,6 +603,68 @@
    "backdrop": "extension/backdrops/mexocoder.gif",
    "backdropWide": "extension/backdrops-wide/mexocoder.gif",
    "teams": "extension/teams-backgrounds/mexocoder.jpg"
+  },
+  {
+   "id": "christmas",
+   "kind": "builtin",
+   "name": "Christmas Eve",
+   "emoji": "🎄",
+   "mode": "dark",
+   "blurb": "Snow past an arched window: garland, candles and a great lit tree in the square, with carols",
+   "accent": "#d6455d",
+   "accent2": "#e8b84a",
+   "fx": "xmas",
+   "music": "carols",
+   "doc": {
+    "dk1": "2A0D17",
+    "dk2": "0F3D2A",
+    "lt2": "FFF7EC",
+    "accent1": "8E1B33",
+    "accent2": "1F5C3E",
+    "accent3": "D6455D",
+    "accent4": "E8B84A",
+    "accent5": "1F4E8C",
+    "accent6": "6B4226",
+    "major": "Georgia",
+    "minor": "Aptos",
+    "panel": "#fffaf3"
+   },
+   "preview": "extension/previews/christmas.webp",
+   "scene": "extension/scenes/christmas.css",
+   "backdrop": "extension/backdrops/christmas.gif",
+   "backdropWide": "extension/backdrops-wide/christmas.gif",
+   "teams": "extension/teams-backgrounds/christmas.jpg"
+  },
+  {
+   "id": "snowypines",
+   "kind": "builtin",
+   "name": "Snowy Pines",
+   "emoji": "🌲",
+   "mode": "light",
+   "blurb": "A misty watercolour forest strung with golden lights, snow falling, with carols",
+   "accent": "#2b7060",
+   "accent2": "#e6b422",
+   "fx": "xmas",
+   "music": "carols",
+   "doc": {
+    "dk1": "153F35",
+    "dk2": "1F5A4C",
+    "lt2": "EEF6F2",
+    "accent1": "1F5A4C",
+    "accent2": "8A6A10",
+    "accent3": "2B7060",
+    "accent4": "E6B422",
+    "accent5": "6FA596",
+    "accent6": "B3202C",
+    "major": "Georgia",
+    "minor": "Aptos",
+    "panel": "#fbfdfc"
+   },
+   "preview": "extension/previews/snowypines.webp",
+   "scene": "extension/scenes/snowypines.css",
+   "backdrop": "extension/backdrops/snowypines.gif",
+   "backdropWide": "extension/backdrops-wide/snowypines.gif",
+   "teams": "extension/teams-backgrounds/snowypines.jpg"
   }
  ]
 }
