@@ -1,5 +1,5 @@
 WILD THEME DOCUMENTS
-18 Word documents with a theme built into the file. Send one to anyone: they see
+20 Word documents with a theme built into the file. Send one to anyone: they see
 the theme with nothing installed (no extension, no add-in, no AI).
 
 Inside each file: theme colours and fonts, matching heading/quote styles, an

@@ -8,7 +8,7 @@ Animated themes for Word, PowerPoint, Excel and Teams, saved **inside** your fil
 |---|---|
 | `/` (`index.html`, `site.*`) | Theme gallery, live previews, "theme a file", make and share your own theme |
 | `studio.html` | File studio: open any Word, PowerPoint or Excel file to see its theme, check it's intact, change it, tune it, restore it or remove it. Runs in the browser; nothing is uploaded |
-| `extension/` | Browser extension (Chrome, Edge, Brave, Arc, Firefox): live scenes in Word, PowerPoint, Excel, Teams and Google Docs, Sheets and Slides on the web, plus the file tools. `extension/lib/` is the shared core every tool uses. `scripts/build-extension.js` builds the Chrome-family and Firefox packages (the site's downloads are rebuilt on every deploy). How to load them in each browser: `extension/README.md` |
+| `extension/` | Browser extension (Chrome, Edge, Brave, Arc, Firefox): live scenes in Word, PowerPoint, Excel, Teams, Google Docs, Sheets and Slides and Canva on the web, plus the file tools. `extension/lib/` is the shared core every tool uses. `scripts/build-extension.js` builds the Chrome-family and Firefox packages (the site's downloads are rebuilt on every deploy). How to load them in each browser: `extension/README.md` |
 | `addin/` | Office add-in for Word, PowerPoint and Excel (Windows, Mac, web) |
 | `teams/` | Teams app: File studio and the theme gallery as tabs |
 | `catalog.json` | Live theme list (built-in + approved community themes), rebuilt on every deploy. The add-in and the extension read it, so new themes arrive without a new download |
@@ -37,6 +37,12 @@ Office files aren't tamper-proof: the fingerprints detect accidental changes, th
 ## Words typed and the secret theme (extension)
 
 The extension counts the words you type in each theme (shown on each card in the popup, with the total). Only real key presses count, one finished word at a time: pasted, dropped or dictated text doesn't, though paste still works as usual in your documents. Every typed word has a 1 in 37,500 chance (`ODDS` in `extension/lib/rewards.js`) to unlock a secret theme. Until then it's a greyed-out "???" card with no picture or name. Finding it plays a cutscene in the page; passing 1,000, 10,000, 50,000 and 100,000 words plays a shorter one. Counts stay in the browser (they're never sent anywhere); the unlock is saved to your browser sync. The secret theme isn't on the website, in the File studio or in `catalog.json`. That makes it a surprise, not a lock: the extension's code is open.
+
+## Christmas themes and carols
+
+**Christmas Eve** (snow past an arched window with a garland, candles and a lit tree in the town square) and **Snowy Pines** (a misty watercolour forest strung with golden lights). Snow is their only motion: three tiles of flakes at different depths, each slid by exactly one tile, so the scene is painted once and loops with no seam. Typing leaves a trail of festive words (merry, jingle, holly, noel…). Both scenes come from `scripts/christmas-scenes.js`.
+
+They can play carols (Jingle Bells, Deck the Halls, We Wish You a Merry Christmas: all public domain), turned on in the extension's popup ("Carols with this theme", off by default) or with "Play the carols" on the website. The music is made in the browser with Web Audio (`extension/lib/music.js`): no audio files, nothing to download. It plays in one place at a time (the frame you last clicked or typed in), pauses while the tab is hidden, and stops with everything freed when the theme changes. Browsers only allow sound after you click or type on the page.
 
 ## Office add-in
 

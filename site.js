@@ -90,7 +90,7 @@ function peek(t, target) {
 function unpeek() { clearTimeout(peekTimer); peekEl.classList.remove("on"); }
 
 // hero: a framed live preview that steps through the themes while it's on screen
-const heroIds = ["synthwave", "aurora", "sakura", "winter", "lava", "goldenhour", "matrix", "ocean"];
+const heroIds = ["christmas", "synthwave", "aurora", "sakura", "winter", "lava", "goldenhour", "matrix", "ocean"];
 let heroIx = 0, heroTimer = 0, heroVisible = true;
 function hero() {
   const t = themes.find((x) => x.id === heroIds[heroIx % heroIds.length]);
@@ -113,6 +113,7 @@ function openDialog(tpl) {
   return body;
 }
 $("#close").onclick = () => dlg.close();
+dlg.addEventListener("close", () => self.WWMusic && WWMusic.stop());   // closing the theme stops its music
 dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });     // click outside closes
 
 // file tools: ~200 KB the gallery never needs, loaded on first use
@@ -253,6 +254,16 @@ function openTheme(t) {
   if (office) docDrop($(".drop", body), () => themeDoc(t, say));
   else wireDrop($(".drop", body), (f) => themeFile(t, f, say));
   const st = $("[data-studio]", body); if (st && t.kind !== "local") st.href = "studio.html?theme=" + encodeURIComponent(t.id);
+  // themes with music: play it here, made in the browser (lib/music.js, loaded on the first click; nothing to download)
+  if (t.music) {
+    const b = el("button", "btn btn-outline btn-sm", "▶ Play the carols");
+    b.onclick = async () => {
+      if (!self.WWMusic) await script(EXT + "lib/music.js");
+      if (WWMusic.playing) { WWMusic.stop(); b.textContent = "▶ Play the carols"; }
+      else if (WWMusic.play(t.music)) b.textContent = "■ Stop the carols";
+    };
+    $(".wrap-row", body).prepend(b);
+  }
   $$("[data-a]", body).forEach((b) => b.onclick = () => {
     actions[b.dataset.a](t, say).catch((e) => say(e.message, "bad"));
   });

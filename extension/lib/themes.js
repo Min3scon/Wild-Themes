@@ -1,5 +1,6 @@
 // Wild Themes — theme catalogue (shared by the in-Word renderer, popup, options page and file tool).
-// mode: dark|light (backdrop brightness). fx: particles thrown from the cursor while typing.
+// mode: dark|light (backdrop brightness). fx: particles thrown from the cursor while typing ("xmas": a trail of festive words).
+// music: a tune in lib/music.js the theme can play (off unless you turn it on).
 // doc: palette and fonts written into Word files; dk1/dk2/accent1/accent2 are dark enough to read on the light panel.
 // secret: hidden (locked, greyed out, no preview) until it is found by typing; "secret" comes first so lists that read only
 // entries starting with "name" (the desktop app's tray menu) skip it too.
@@ -462,6 +463,54 @@ self.WW_THEMES = {
       "major": "Georgia",
       "minor": "Aptos",
       "panel": "#fffaf2"
+    }
+  },
+  "christmas": {
+    "name": "Christmas Eve",
+    "emoji": "🎄",
+    "mode": "dark",
+    "blurb": "Snow past an arched window: garland, candles and a great lit tree in the square, with carols",
+    "accent": "#d6455d",
+    "accent2": "#e8b84a",
+    "fx": "xmas",
+    "music": "carols",
+    "doc": {
+      "dk1": "2A0D17",
+      "dk2": "0F3D2A",
+      "lt2": "FFF7EC",
+      "accent1": "8E1B33",
+      "accent2": "1F5C3E",
+      "accent3": "D6455D",
+      "accent4": "E8B84A",
+      "accent5": "1F4E8C",
+      "accent6": "6B4226",
+      "major": "Georgia",
+      "minor": "Aptos",
+      "panel": "#fffaf3"
+    }
+  },
+  "snowypines": {
+    "name": "Snowy Pines",
+    "emoji": "🌲",
+    "mode": "light",
+    "blurb": "A misty watercolour forest strung with golden lights, snow falling, with carols",
+    "accent": "#2b7060",
+    "accent2": "#e6b422",
+    "fx": "xmas",
+    "music": "carols",
+    "doc": {
+      "dk1": "153F35",
+      "dk2": "1F5A4C",
+      "lt2": "EEF6F2",
+      "accent1": "1F5A4C",
+      "accent2": "8A6A10",
+      "accent3": "2B7060",
+      "accent4": "E6B422",
+      "accent5": "6FA596",
+      "accent6": "B3202C",
+      "major": "Georgia",
+      "minor": "Aptos",
+      "panel": "#fbfdfc"
     }
   },
   "legendary": {

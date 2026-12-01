@@ -48,7 +48,8 @@ html[data-ww] [role="tab"][aria-selected="true"]{box-shadow:inset 0 -3px 0 var(-
 #ww-fx[data-fx="bubble"]>b{background:none;border:1.5px solid var(--c)}
 #ww-fx[data-fx="drop"]>b{width:3px;height:9px;border-radius:2px}
 #ww-fx[data-fx="shape"]>b{border-radius:0;clip-path:polygon(50% 0,100% 100%,0 100%);width:8px;height:8px}
-#ww-fx[data-fx="glyph"]>b,#ww-fx[data-fx="star"]>b{background:none;width:auto;height:auto}
+#ww-fx[data-fx="glyph"]>b,#ww-fx[data-fx="star"]>b,#ww-fx[data-fx="xmas"]>b{background:none;width:auto;height:auto}
+#ww-fx[data-fx="xmas"]>b{font:italic 600 13px/1 Georgia,serif;white-space:nowrap;text-shadow:0 0 6px var(--c)}
 #ww-fx[data-fx="neon"]>b,#ww-fx[data-fx="ember"]>b{box-shadow:0 0 6px var(--c)}
 
 /* shared scene animations (each theme's own CSS is loaded only when it's picked) */

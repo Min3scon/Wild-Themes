@@ -6,20 +6,22 @@
   const D = document, H_ = D.documentElement, L = location, P = L.pathname, HN = L.hostname;
   // Which app? Word and PowerPoint have a page/slide on a canvas; Excel and Teams have panes.
   // Google Docs and Slides: a page/slide on a grey surround, like Word. Sheets: a grid pane, like Excel.
+  // Canva: the design's pages sit in a scrolling grey workspace (scanCanva).
   const GH = HN == "docs.google.com", GK = GH ? (/^\/(document|spreadsheets|presentation)\//.exec(P) || [])[1] : "";
-  const app = GK ? (GK == "spreadsheets" ? "pane" : "doc")
+  const CV = HN == "www.canva.com" && /^\/design\//.test(P);
+  const app = CV ? "canva" : GK ? (GK == "spreadsheets" ? "pane" : "doc")
     : /\/we\//i.test(P) || HN == "word.cloud.microsoft" ? "doc"
     : /\/p\//i.test(P) || HN == "powerpoint.cloud.microsoft" ? "doc"
     : /\/x\//i.test(P) || HN == "excel.cloud.microsoft" || /^teams\./.test(HN) || HN == "assignments.edu.cloud.microsoft" ? "pane" : "";   // Assignments: its own site, in a frame inside Teams
   if (window.__ww || !app || innerWidth < 300) return;
   window.__ww = 1;
-  const T = self.WW_THEMES, RW = self.WWRewards, DEF = { on: true, theme: "synthwave", motion: "auto", sparks: true, docs: {}, docsDark: "auto", docsClean: true, found: {} };
+  const T = self.WW_THEMES, RW = self.WWRewards, DEF = { on: true, theme: "synthwave", motion: "auto", sparks: true, docs: {}, docsDark: "auto", docsClean: true, found: {}, music: false };
   const ATTR = (n, a, v) => v == null ? n.removeAttribute(a) : n.setAttribute(a, v);
   let S = DEF, custom = {}, R = {}, id, t, bg, fx, file, pages = [], tm, last = 0, ptr, k = 0;
 
   // Which file is this? A short hash of the WOPISrc file address, or of Google's document id
   // (the address / id itself is never stored).
-  let key = GH ? (/\/d\/([\w-]+)/.exec(P) || [])[1] || "" : (new URLSearchParams(L.search.toLowerCase()).get("wopisrc") || "").split("?")[0], h = 2166136261;
+  let key = GH ? (/\/d\/([\w-]+)/.exec(P) || [])[1] || "" : CV ? (/^\/design\/([\w-]+)/.exec(P) || [])[1] || "" : (new URLSearchParams(L.search.toLowerCase()).get("wopisrc") || "").split("?")[0], h = 2166136261;
   for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
   key = key && (h >>> 0).toString(36);
 
@@ -93,7 +95,7 @@
 
   // Don't show anything until we know which theme applies: in Word/PowerPoint a theme saved in
   // the file only shows up once the page is drawn, and showing the default first made it flash.
-  let ready = app == "pane" || GH, seen = 0;   // Google files carry no theme we can read: nothing to wait for
+  let ready = app == "pane" || GH || CV, seen = 0;   // Google and Canva files carry no theme we can read: nothing to wait for
   function probe(last) {
     if (ready) return;
     file = readFile();
@@ -129,6 +131,7 @@
       vs.textContent = `html[data-ww]{--ww-a:${t.accent};--ww-edge:${t.accent}88;--ww-glow:${t.accent}55;--ww-edge-i:#${inv(t.accent)}88;--ww-glow-i:#${inv(t.accent)}55}`;
       guard(3000);
     }
+    music();
     if (!bg) return;                                                // nothing shown yet (still waiting)
     if (lite()) markHeavy();
     bg.classList.toggle("lite", lite());
@@ -137,6 +140,7 @@
   }
 
   function clear() {
+    if (M.playing) M.stop();
     if (bg) bg.remove(), (bg = 0);
     if (fx) fx.remove(), (fx = 0);
     id = t = null;
@@ -267,12 +271,53 @@
     if (H_.hasAttribute("data-ww-clean") != clean) { ATTR(H_, "data-ww-clean", clean ? "" : null); setTimeout(() => dispatchEvent(new Event("resize")), 50); }   // Docs centres the page again without the scrollbar
   }
 
+  // Canva: the design's pages sit in a scrolling grey workspace between the toolbars and side panels. The scene goes behind
+  // that workspace only: the workspace and its full-size wrappers turn see-through, the pages keep their own colours and get
+  // the glow, and everything outside keeps its look (the app's own colour is painted behind it by html).
+  function scanCanva() {
+    const W = innerWidth, H = innerHeight;
+    let sc = null;
+    for (let i = 0; i < 9 && !sc; i++) for (const n of D.elementsFromPoint(W * (.35 + .15 * (i % 3)), H * (.3 + .2 * (i / 3 | 0)))) {
+      if (!ok(n) || n.closest("[role=dialog],[role=menu],[role=listbox]")) continue;
+      const s = getComputedStyle(n);
+      if (/auto|scroll/.test(s.overflowX + s.overflowY) && n.clientWidth > W * .35 && n.clientHeight > H * .4) { sc = n; break; }
+    }
+    if (!sc) return;
+    const sr = sc.getBoundingClientRect();
+    let shell = "";
+    for (let a = sc; a && a != D.body && a != H_; a = a.parentElement) {
+      const r = a.getBoundingClientRect();
+      if (a != sc && (r.width > sr.width + 8 || r.height > sr.height + 8)) { if (!shell && solid(a) && !a.hasAttribute("data-ww-clear")) shell = getComputedStyle(a).backgroundColor; break; }
+      if (a.hasAttribute("data-ww-clear") || solid(a)) ATTR(a, "data-ww-clear", "");
+    }
+    const base = shell || shellColour();
+    if (base) H_.style.setProperty("--ww-base", base, "important");
+    // inside: wrappers as big as the workspace are workspace too; the first smaller solid box under them is a page
+    const pg = [];
+    for (let i = 0; i < 12; i++) {
+      const x = sr.left + sr.width * ((i % 4) + .5) / 4, y = sr.top + sr.height * ((i >> 2) + .5) / 3;
+      const st = D.elementsFromPoint(x, y).filter((n) => ok(n) && n != sc && sc.contains(n)).reverse();     // outermost first
+      for (const n of st) {
+        const r = n.getBoundingClientRect();
+        if (r.width >= sr.width * .97 && r.height >= sr.height * .9) { if (n.hasAttribute("data-ww-clear") || solid(n)) ATTR(n, "data-ww-clear", ""); continue; }
+        if (solid(n) && r.width >= 120 && r.height >= 80 && !pg.includes(n)) pg.push(n);
+        break;
+      }
+    }
+    pages.forEach((p) => pg.includes(p) || ATTR(p, "data-ww-page"));
+    pg.forEach((p) => ATTR(p, "data-ww-page", ""));
+    pages = pg;
+    bg.style.setProperty("inset", "auto", "important");
+    for (const [k, v] of [["top", sr.top], ["left", sr.left], ["width", sr.width], ["height", sr.height]]) bg.style.setProperty(k, v + "px", "important");
+  }
+
   function scan() {
     hookTyping();
     if (!bg) return;
     if (!bg.isConnected) H_.append(bg);
     if (GK == "document") docsFlags();
     if (app == "pane") return scanPane();
+    if (CV) return scanCanva();
     if (GK == "document" && scanDocs()) return;
     const W = innerWidth, H = innerHeight, bars = [...D.querySelectorAll("[role=tablist],[role=toolbar],[role=menubar]")];
     let rb = 0, plate = "";
@@ -338,7 +383,23 @@
     try { chrome.runtime.sendMessage({ words: n, theme: th }, (r) => !chrome.runtime.lastError && r && reward(r)); } catch (_) { /* the extension was updated: this page's script is orphaned */ }
   }
   addEventListener("pagehide", flush);
-  D.addEventListener("visibilitychange", () => D.hidden && flush());
+  D.addEventListener("visibilitychange", () => { if (D.hidden) flush(); if (M.playing) D.hidden ? M.pause() : M.resume(); });
+
+  // Theme music (off unless turned on in the popup). It plays in one place at a time: the frame showing the scene where you
+  // last clicked or typed (browsers allow sound only after that; the background tells the frame that had it to stop).
+  // Paused while the tab is hidden; closed, with everything it made, when the theme changes or music is turned off.
+  const M = self.WWMusic;
+  let mine = false;
+  const tune = () => S.on && S.music && t && t.music && M.has(t.music) && bg && innerWidth >= 400 && innerHeight >= 300 ? t.music : "";
+  function music(gesture) {
+    const w = tune();
+    if (!w) { if (M.playing) M.stop(); return; }
+    if (gesture && !mine) { mine = true; try { chrome.runtime.sendMessage({ music: "claim" }); } catch (_) { /* extension updated */ } }
+    if (!mine) return;
+    if (M.playing != w && (gesture || (navigator.userActivation || {}).hasBeenActive)) M.play(w);
+    if (M.playing) D.hidden ? M.pause() : M.resume();
+  }
+  const wake = () => { if (!mine && S.music && tune()) music(true); };
   // A reward plays its cutscene here, where it was earned
   const calm = () => S.motion == "off" || matchMedia("(prefers-reduced-motion:reduce)").matches;
   const reward = (r) => {
@@ -352,8 +413,11 @@
 
   // Typing sparks: 12 reusable dots, coloured once per theme, moved by the compositor.
   const G = "01<>{}#*+✦✧★";
+  // "xmas": a trail of festive words and snowflakes rises from the cursor
+  const XW = ["merry", "❄", "jingle", "joy", "✦", "holly", "noel", "❄", "ho ho ho", "tinsel", "★", "yule"];
   const onKey = (e) => {
     countKey(e);
+    wake();
     const now = e.timeStamp;
     if (!t || !S.sparks || now - last < 90 || e.ctrlKey || e.metaKey || e.altKey || (e.key.length > 1 && e.key != "Enter")) return;
     last = now;
@@ -375,12 +439,13 @@
         [...fx.children].forEach((b, i) => {
           b.style.setProperty("--c", i % 2 ? t.accent2 : t.accent);
           if (/glyph|star/.test(t.fx)) b.textContent = t.fx == "star" ? G[9 + i % 3] : G[i % 9];
+          if (t.fx == "xmas") b.textContent = XW[i];
         });
         H_.append(fx);
       }
       fx.style.transform = `translate(${p[0]}px,${p[1]}px)`;
       const down = /snow|petal|confetti|drop/.test(t.fx) ? 26 : -26;
-      for (let i = e.key == "Enter" ? 8 : 4; i--;) {
+      for (let i = e.key == "Enter" ? 8 : t.fx == "xmas" ? 2 : 4; i--;) {
         const a = Math.random() * 6.28, d = 18 + Math.random() * 30;
         fx.children[k++ % 12].animate([{ opacity: 1, transform: "none" },
           { opacity: 0, transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d * .6 + down}px) rotate(${a * 57 | 0}deg)` }],
@@ -398,7 +463,7 @@
       if (d && d != typingDoc) { typingDoc = d; d.addEventListener("keydown", onKey, true); d.addEventListener("keydown", (e) => e.key == "Escape" && self.WWCut.esc(), true); }
     } catch (_) { /* not reachable: no sparks */ }
   };
-  addEventListener("pointerdown", (e) => { ptr = [e.clientX, e.clientY]; }, { capture: true, passive: true });
+  addEventListener("pointerdown", (e) => { ptr = [e.clientX, e.clientY]; wake(); }, { capture: true, passive: true });
   addEventListener("resize", () => later(300), { passive: true });
   addEventListener("scroll", () => later(400), { capture: true, passive: true });
   // Teams and Word swap whole panes without reloading (new chat, channel, tab): look again right away
@@ -430,6 +495,8 @@
   chrome.runtime.onMessage.addListener((m, _, reply) => {
     if (m == "ww-status") reply({ docKey: key, active: id, file, google: GH, shown: !!(bg && bg.isConnected) });
     if (m == "ww-details") reply(details());
+    if (m && m.music == "yield") { mine = false; if (M.playing) M.stop(); }   // music moved to another frame or tab
+    if (m && m.music == "start") { S.music = true; music(true); }            // turned on in the popup, for this tab
     // "Watch it again" in the popup: only the frame that shows the scene, and only once the theme has been found
     if (m && m.cutscene == "secret" && bg && bg.isConnected && innerWidth >= 400 && (S.found || {})[RW.SECRET])
       reward({ secret: RW.SECRET, total: S.found[RW.SECRET].words || 0 });

@@ -17,7 +17,9 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "wt-assets-"));
 async function frames(browser, w, h, times, loop) {
   const page = await browser.newPage({ viewport: { width: w, height: h } });
   // loop: one cycle of every layer in 1.8 s; the fine scanline layer and the text glow are left out of the GIFs (they don't compress: size matters in .pptx files)
-  const extra = loop ? "#ww-bg>i{animation-duration:1.8s!important;--n:1!important;--w:1!important}#ww-bg>i:nth-child(4){background-image:radial-gradient(120% 100% at 50% 50%,#0000 55%,#000000b3 100%)!important}#ww-bg>i{text-shadow:none!important}" : "";
+  // a scene whose fourth layer is part of the picture (not a fine scanline layer) says so with "assets: keep layer 4"
+  const keep4 = /assets: keep layer 4/.test(css);
+  const extra = loop ? "#ww-bg>i{animation-duration:1.8s!important;--n:1!important;--w:1!important}" + (keep4 ? "" : "#ww-bg>i:nth-child(4){background-image:radial-gradient(120% 100% at 50% 50%,#0000 55%,#000000b3 100%)!important}") + "#ww-bg>i{text-shadow:none!important}" : "";
   await page.setContent(`<!doctype html><html data-ww="${id}" style="--ww-base:${base}"><head><style>${css}${extra}</style></head><body style="margin:0"><div id="ww-bg" data-scene="${id}"><i></i><i></i><i></i><i></i></div></body></html>`);
   await page.waitForTimeout(400);
   const files = [];

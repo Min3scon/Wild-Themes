@@ -13,7 +13,7 @@ const WORDS = { larpcoder: { word: "larpcoder", fonts: "Consolas", names: ["lc-l
 
 test("every theme has all its parts", () => {
   const ids = Object.keys(H.THEMES);
-  assert.ok(ids.length >= 20 && ids.includes("larpcoder") && ids.includes("mexocoder"));
+  assert.ok(ids.length >= 22 && ids.includes("christmas") && ids.includes("snowypines") && ids.includes("larpcoder") && ids.includes("mexocoder"));
   for (const id of ids) {
     const t = H.THEMES[id], d = t.doc;
     assert.ok(t.name && t.blurb && t.emoji, id + ": name, blurb, emoji");
